@@ -11,15 +11,6 @@
 
 **中文** ｜ [English (Wiki)](https://github.com/BlueDriftHK/netsight-desktop/wiki/Home.en)
 
-![界面 · 深色](docs/screenshot-dark.png)
-
-<details>
-<summary>浅色主题（点击展开）</summary>
-
-![界面 · 浅色](docs/screenshot-light.png)
-
-</details>
-
 ---
 
 ## 目录
