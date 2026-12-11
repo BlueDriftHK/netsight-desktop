@@ -9,17 +9,6 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![build](https://github.com/BlueDriftHK/netsight-desktop/actions/workflows/build.yml/badge.svg)](https://github.com/BlueDriftHK/netsight-desktop/actions/workflows/build.yml)
 
-![界面 · 深色](docs/screenshot-dark.png)
-
-<details>
-<summary>浅色主题</summary>
-
-![界面 · 浅色](docs/screenshot-light.png)
-
-</details>
-
----
-
 ## 为什么有桌面版
 
 [NetSight Pro](https://github.com/BlueDriftHK/CF-workers-netdiag) 是跑在 Cloudflare Worker 上的网页版，诊断逻辑几乎全在浏览器里。桌面版不是"把网页塞进壳里"，而是用 C# / WinForms 重写——**浏览器拿不到的东西，桌面进程能直接读**：
