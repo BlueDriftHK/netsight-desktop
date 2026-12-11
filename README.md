@@ -6,8 +6,9 @@
 [![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4)](#)
 [![runtime](https://img.shields.io/badge/runtime-.NET%204.8%20(built--in)-6e7781)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![license](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
+![界面](docs/screenshot-dark.png)
 
 ---
 
@@ -127,6 +128,10 @@ tools/          签名、图标生成、Wiki 批量发布
 
 ## 许可
 
-[MIT](LICENSE)。
+[GNU AGPL-3.0](LICENSE)（与同源的 [NetSight Pro](https://github.com/BlueDriftHK/CF-workers-netdiag) 一致）。
+
+- 可以自由使用、修改、再分发，但**分发修改版时必须一并提供完整源码**（本仓库即源码）
+- 本工具是本地桌面程序，不与用户做远程网络交互，因此不触发 AGPL 第 13 条（网络服务条款）；若你把它改造成对外提供服务的形态，则该条款生效
+- 许可证正文以 [LICENSE](LICENSE) 为准
 
 仅用于诊断**你自有或已获授权**的网络与站点；未经授权的扫描或探测可能违法。

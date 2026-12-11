@@ -1,0 +1,19 @@
+# 构建产物与本地数据
+dist/
+build/
+*.zip
+*.log
+history/
+settings.json
+error.log
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+bin/
+obj/
+
+# 系统
+Thumbs.db
+desktop.ini
