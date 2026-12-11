@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetSight Desktop — Windows 单文件网络诊断工具</title>
+<meta name="description" content="270 KB 单文件 Windows 网络诊断工具：延迟丢包、8 家 DoH 对比、TLS 证书链、HTTP 分段计时、站点安全审计、一键体检、定时监控、命令行 --check JSON。零依赖、零遥测、不嵌浏览器。">
+<meta name="theme-color" content="#0d1117">
+<meta name="color-scheme" content="dark light">
+<meta property="og:title" content="NetSight Desktop">
+<meta property="og:description" content="Windows 上单文件、零依赖的网络诊断工具。270 KB，不装运行时、不嵌浏览器、不上传数据。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="screenshot-dark.png">
+<link rel="icon" href="../src/icon.ico">
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#11161f; --card:#161b24; --card2:#1b2230;
+    --border:#232b39; --text:#e6edf3; --dim:#9aa7b8; --faint:#6b7787;
+    --accent:#4c9aff; --accent2:#7bd0ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+    --radius:14px; --maxw:1080px; --head:59px;
+  }
+  html[data-theme="light"]{
+    --bg:#f6f8fb; --bg2:#eef2f8; --card:#ffffff; --card2:#f4f7fb;
+    --border:#dde4ee; --text:#101418; --dim:#4a5666; --faint:#7b8797;
+    --accent:#1f6feb; --accent2:#0b5cd6; --ok:#1a7f37; --warn:#9a6700; --bad:#c62828;
+  }
+  @media (prefers-color-scheme: light){
+    html[data-theme="auto"]{
+      --bg:#f6f8fb; --bg2:#eef2f8; --card:#ffffff; --card2:#f4f7fb;
+      --border:#dde4ee; --text:#101418; --dim:#4a5666; --faint:#7b8797;
+      --accent:#1f6feb; --accent2:#0b5cd6; --ok:#1a7f37; --warn:#9a6700; --bad:#c62828;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:80px}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    line-height:1.65; -webkit-font-smoothing:antialiased; overflow-x:hidden;
+    transition:background-color .35s ease, color .35s ease;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,pre{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace}
+  ::selection{background:color-mix(in srgb, var(--accent) 35%, transparent); color:var(--text)}
+
+  /* ---------- 顶栏 ---------- */
+  header{
+    position:sticky; top:0; z-index:30;
+    background:var(--bg);
+    background:color-mix(in srgb, var(--bg) 93%, transparent);
+    border-bottom:1px solid var(--border); transition:border-color .3s;
+  }
+  .progress{position:absolute; left:0; bottom:-1px; height:2px; width:0;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .1s linear}
+  .bar{max-width:var(--maxw); margin:0 auto; padding:12px 22px; display:flex; align-items:center; gap:18px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:650; letter-spacing:.2px; white-space:nowrap}
+  .mark{width:26px; height:26px; border-radius:8px; display:grid; place-items:center; flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#04101f; font-weight:800; font-size:14px;
+    transition:box-shadow .35s, transform .35s}
+  .brand:hover .mark{box-shadow:0 0 0 6px rgba(76,154,255,.18); transform:rotate(-8deg)}
+  nav{margin-left:auto; display:flex; gap:2px; align-items:center; flex-wrap:wrap}
+  nav a{color:var(--dim); padding:6px 10px; border-radius:8px; font-size:14px; position:relative; transition:.2s}
+  nav a:hover{color:var(--text); background:var(--card2); text-decoration:none}
+  nav a.active{color:var(--text); background:var(--card2)}
+  nav a.active::after{content:""; position:absolute; left:10px; right:10px; bottom:2px; height:2px;
+    background:var(--accent); border-radius:2px; animation:grow .3s ease}
+  @keyframes grow{from{transform:scaleX(0)} to{transform:scaleX(1)}}
+  .iconbtn{
+    border:1px solid var(--border); background:var(--card); color:var(--dim);
+    width:34px; height:34px; border-radius:9px; cursor:pointer; font-size:15px; line-height:1;
+    display:grid; place-items:center; transition:.2s;
+  }
+  .iconbtn:hover{color:var(--text); border-color:var(--accent); transform:rotate(-18deg)}
+
+  /* ---------- 通用 ---------- */
+  main{max-width:var(--maxw); margin:0 auto; padding:0 22px}
+  section{padding:64px 0; border-bottom:1px solid var(--border); position:relative}
+  section:last-of-type{border-bottom:0}
+  h1{font-size:clamp(30px,4.4vw,48px); line-height:1.15; margin:0 0 16px; letter-spacing:-.6px}
+  h2{font-size:clamp(21px,2.7vw,28px); margin:0 0 8px; letter-spacing:-.2px}
+  h3{font-size:16px; margin:0 0 6px}
+  .lead{color:var(--dim); font-size:17px; max-width:64ch}
+  .sub{color:var(--faint); font-size:14px}
+  .eyebrow{color:var(--accent); font-size:13px; font-weight:650; letter-spacing:1.6px; text-transform:uppercase; margin-bottom:10px}
+  .grad{background:linear-gradient(92deg,var(--accent),var(--accent2) 55%,#b98cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent}
+
+  /* ---------- 滚动进入 ---------- */
+  .reveal{opacity:0; transform:translateY(22px); transition:opacity .6s cubic-bezier(.22,.61,.36,1), transform .6s cubic-bezier(.22,.61,.36,1)}
+  .reveal.in{opacity:1; transform:none}
+  .reveal.d1{transition-delay:.07s} .reveal.d2{transition-delay:.14s}
+  .reveal.d3{transition-delay:.21s} .reveal.d4{transition-delay:.28s}
+  .reveal.d5{transition-delay:.35s} .reveal.d6{transition-delay:.42s}
+
+  /* ---------- Hero ---------- */
+  .hero{display:grid; grid-template-columns:1.02fr .98fr; gap:46px; align-items:center; padding-top:72px; overflow:visible}
+  /* 静态径向渐变光晕：不用 blur 滤镜（主要卡顿源），也不用无限动画 */
+  .glow{position:absolute; inset:-60px -8% auto -8%; height:420px; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(48% 62% at 14% 24%, rgba(76,154,255,.26), transparent 70%),
+      radial-gradient(44% 58% at 82% 12%, rgba(185,140,255,.20), transparent 72%);}
+  html[data-theme="light"] .glow{opacity:.55}
+  .hero > .hero-text, .hero > .term{position:relative; z-index:1}
+  .cta{display:flex; gap:12px; flex-wrap:wrap; margin:28px 0 20px}
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border-radius:11px;
+    font-weight:600; font-size:15px; border:1px solid transparent; position:relative; overflow:hidden;
+    transition:transform .18s cubic-bezier(.22,.61,.36,1), box-shadow .25s, background-color .25s, border-color .25s}
+  .btn:hover{text-decoration:none; transform:translateY(-2px)}
+  .btn::after{content:""; position:absolute; top:0; left:-140%; width:60%; height:100%; transform:skewX(-20deg);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); transition:left .55s ease}
+  .btn:hover::after{left:150%}
+  .btn.primary{background:var(--accent); color:#fff; box-shadow:0 8px 24px color-mix(in srgb, var(--accent) 32%, transparent)}
+  .btn.primary:hover{background:var(--accent2); box-shadow:0 12px 30px color-mix(in srgb, var(--accent) 40%, transparent)}
+  .btn.ghost{border-color:var(--border); color:var(--text); background:var(--card)}
+  .btn.ghost:hover{border-color:var(--accent)}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:24px}
+  .chip{font-size:13px; color:var(--dim); border:1px solid var(--border); background:var(--card);
+    padding:5px 11px; border-radius:999px; transition:.25s}
+  .chip:hover{color:var(--text); border-color:var(--accent); transform:translateY(-2px)}
+  .chip b{color:var(--text); font-weight:640}
+
+  /* ---------- 终端 ---------- */
+  .term{border:1px solid var(--border); border-radius:var(--radius); background:var(--card);
+    box-shadow:0 18px 48px rgba(0,0,0,.32); overflow:hidden;
+    transition:transform .35s cubic-bezier(.22,.61,.36,1), box-shadow .35s}
+  .term:hover{transform:translateY(-4px); box-shadow:0 26px 58px rgba(0,0,0,.42)}
+  .term-bar{display:flex; align-items:center; gap:7px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--card2)}
+  .dot{width:10px; height:10px; border-radius:50%}
+  .dot.r{background:#ff5f57} .dot.y{background:#febc2e} .dot.g{background:#28c840}
+  .term-title{margin-left:8px; font-size:12.5px; color:var(--faint)}
+  .term-body{padding:16px 18px; font-size:13.2px; line-height:1.85; min-height:216px}
+  .term-body .ln{white-space:pre-wrap; word-break:break-word}
+  .prompt{color:var(--ok)}
+  .cmd{color:var(--text)}
+  .out{color:var(--dim)}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .caret{display:inline-block; width:7px; height:15px; background:var(--accent); vertical-align:-2px;
+    animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* ---------- 数字带 ---------- */
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:34px}
+  .stat{background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px 18px; text-align:center; transition:.3s}
+  .stat:hover{border-color:var(--accent); transform:translateY(-3px)}
+  .stat b{display:block; font-size:30px; line-height:1.15; letter-spacing:-1px; font-variant-numeric:tabular-nums}
+  .stat span{font-size:13px; color:var(--faint)}
+
+  /* ---------- 表格 ---------- */
+  .tablewrap{overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius); background:var(--card)}
+  table{border-collapse:collapse; width:100%; font-size:14.5px; min-width:560px}
+  th,td{text-align:left; padding:11px 16px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{background:var(--card2); font-weight:640; font-size:13.5px; color:var(--dim); white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  tbody tr{transition:background-color .2s}
+  tbody tr:hover{background:color-mix(in srgb, var(--accent) 7%, transparent)}
+  td.yes{color:var(--ok)} td.no{color:var(--faint)}
+
+  /* ---------- 功能卡 ---------- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(248px,1fr)); gap:14px; margin-top:26px}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px 18px 16px;
+    position:relative; overflow:hidden; transition:transform .28s cubic-bezier(.22,.61,.36,1), border-color .28s, box-shadow .28s}
+  .card::before{content:""; position:absolute; inset:0 0 auto 0; height:2px; transform:scaleX(0); transform-origin:left;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:transform .35s ease}
+  .card:hover{transform:translateY(-4px); border-color:color-mix(in srgb, var(--accent) 50%, var(--border));
+    box-shadow:0 16px 40px rgba(0,0,0,.25)}
+  .card:hover::before{transform:scaleX(1)}
+  .glyph{width:32px; height:32px; border-radius:10px; display:grid; place-items:center; margin-bottom:12px;
+    background:var(--card2);
+    background:color-mix(in srgb, var(--accent) 16%, var(--card2)); color:var(--accent); font-size:15px;
+    transition:transform .3s cubic-bezier(.22,.61,.36,1), background-color .3s}
+  .card:hover .glyph{transform:scale(1.12) rotate(-6deg)}
+  .card p{margin:6px 0 0; color:var(--dim); font-size:14px}
+
+  /* ---------- 权重条 ---------- */
+  .weights{margin-top:26px; display:grid; gap:12px}
+  .wrow{display:grid; grid-template-columns:96px 1fr 44px; align-items:center; gap:14px; font-size:14px}
+  .wbar{height:9px; border-radius:99px; background:var(--card2); overflow:hidden; border:1px solid var(--border)}
+  .wfill{height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width 1.1s cubic-bezier(.22,.61,.36,1)}
+  .wval{text-align:right; color:var(--faint); font-variant-numeric:tabular-nums}
+
+  /* ---------- 截图切换 ---------- */
+  .shotwrap{border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; background:var(--card);
+    box-shadow:0 22px 60px rgba(0,0,0,.3); min-height:220px}
+  .shotwrap img{display:block; width:100%; height:auto; transition:opacity .45s ease}
+  .shotwrap img[hidden]{display:none}
+  .shotfail{padding:44px 22px; text-align:center; color:var(--faint); font-size:14px; line-height:1.9}
+  .shotfail code{color:var(--dim)}
+  .tabs{display:flex; gap:8px; margin-bottom:14px}
+  .tab{border:1px solid var(--border); background:var(--card); color:var(--dim); font-size:13.5px;
+    padding:6px 14px; border-radius:9px; cursor:pointer; transition:.22s}
+  .tab:hover{color:var(--text)}
+  .tab[aria-selected="true"]{color:var(--text); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--card))}
+
+  /* ---------- 代码 ---------- */
+  pre{position:relative; background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px; overflow-x:auto; font-size:13.5px; line-height:1.75; margin:14px 0}
+  pre code{color:var(--text)}
+  .cmt{color:var(--faint)}
+  .str{color:var(--ok)}
+  .copy{position:absolute; top:9px; right:9px; font-size:12px; padding:4px 9px; cursor:pointer;
+    background:var(--card2); color:var(--dim); border:1px solid var(--border); border-radius:7px; transition:.2s}
+  .copy:hover{color:var(--text); border-color:var(--accent)}
+
+  /* ---------- 步骤 ---------- */
+  .steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin-top:24px}
+  .step{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px; transition:.28s}
+  .step:hover{border-color:var(--accent); transform:translateY(-3px)}
+  .num{display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; margin-bottom:10px;
+    background:var(--accent); color:#fff; font-size:13px; font-weight:700;
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent)}
+
+  /* ---------- 折叠 ---------- */
+  details{background:var(--card); border:1px solid var(--border); border-radius:11px; padding:14px 18px; margin-bottom:10px;
+    transition:border-color .25s}
+  details:hover{border-color:color-mix(in srgb, var(--accent) 40%, var(--border))}
+  details[open]{border-color:color-mix(in srgb, var(--accent) 45%, var(--border))}
+  summary{cursor:pointer; font-weight:600; font-size:15px; list-style:none; display:flex; gap:10px; align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"+"; color:var(--accent); font-weight:700; transition:transform .25s}
+  details[open] summary::before{transform:rotate(45deg)}
+  details p{margin:10px 0 0; color:var(--dim); font-size:14.5px; animation:fadeIn .35s ease}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(-4px)} to{opacity:1; transform:none}}
+
+  /* ---------- 双列 / 列表 ---------- */
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:36px; align-items:start}
+  ul.clean{list-style:none; padding:0; margin:16px 0 0}
+  ul.clean li{padding-left:24px; position:relative; margin-bottom:9px; color:var(--dim); font-size:14.5px}
+  ul.clean li::before{content:"✓"; position:absolute; left:0; color:var(--ok); font-weight:700}
+  ul.clean.cross li::before{content:"×"; color:var(--faint)}
+  .kbds{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+  .kbd{display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--card);
+    border-radius:9px; padding:7px 11px; font-size:13.5px; color:var(--dim); transition:.22s}
+  .kbd:hover{border-color:var(--accent); color:var(--text)}
+  .kbd kbd{font-family:inherit; font-size:12px; padding:1px 7px; border-radius:5px;
+    border:1px solid var(--border); background:var(--card2); color:var(--text)}
+
+  /* ---------- 回到顶部 ---------- */
+  .totop{position:fixed; right:22px; bottom:22px; width:42px; height:42px; border-radius:12px;
+    display:grid; place-items:center; font-size:16px; cursor:pointer;
+    background:var(--card); color:var(--dim); border:1px solid var(--border);
+    opacity:0; transform:translateY(14px) scale(.9); pointer-events:none;
+    transition:opacity .3s, transform .3s, color .2s, border-color .2s; z-index:25}
+  .totop.show{opacity:1; transform:none; pointer-events:auto}
+  .totop:hover{color:var(--text); border-color:var(--accent); transform:translateY(-2px)}
+
+  footer{max-width:var(--maxw); margin:0 auto; padding:34px 22px 56px; color:var(--faint); font-size:14px}
+  footer .links{display:flex; gap:18px; flex-wrap:wrap; margin-bottom:14px}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr; gap:34px; padding-top:44px}
+    .term{transform:none}
+    .two{grid-template-columns:1fr; gap:24px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    section{padding:48px 0}
+    nav a{padding:6px 8px; font-size:13px}
+    nav a:not(.keep){display:none}
+    .wrow{grid-template-columns:78px 1fr 40px; gap:10px; font-size:13px}
+  }
+
+  /* ---------- 尊重"减少动态效果" ---------- */
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation-duration:.001ms !important; animation-iteration-count:1 !important;
+      transition-duration:.001ms !important}
+    .reveal{opacity:1; transform:none}
+    .term{transform:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="brand"><span class="mark">N</span> NetSight Desktop</div>
+    <nav>
+      <a href="#why">为什么</a>
+      <a href="#features">功能</a>
+      <a href="#score">评分</a>
+      <a href="#ui">界面</a>
+      <a href="#start">快速开始</a>
+      <a href="#cli">命令行</a>
+      <a href="#faq">常见问题</a>
+      <a class="keep" href="https://github.com/BlueDriftHK/netsight-desktop" target="_blank" rel="noopener">GitHub</a>
+      <button class="iconbtn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">◐</button>
+    </nav>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main>
+
+  <!-- Hero -->
+  <section class="hero" id="top">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="hero-text">
+      <div class="eyebrow reveal">Windows 10 / 11 · v1.4.0</div>
+      <h1 class="reveal d1">单文件、零依赖的<br><span class="grad">网络诊断工具</span></h1>
+      <p class="lead reveal d2">
+        一个 <b>270 KB</b> 的 exe：测延迟丢包、并发对比 8 家 DoH、直读 TLS 证书链、拆解 HTTP 五段耗时、审计站点安全头，还能命令行 <code>--check</code> 出 JSON 接进 CI。
+      </p>
+      <div class="cta reveal d3">
+        <a class="btn primary" href="https://github.com/BlueDriftHK/netsight-desktop/releases" target="_blank" rel="noopener">下载 Releases</a>
+        <a class="btn ghost" href="https://github.com/BlueDriftHK/netsight-desktop" target="_blank" rel="noopener">查看源码</a>
+        <a class="btn ghost" href="https://github.com/BlueDriftHK/netsight-desktop/wiki" target="_blank" rel="noopener">完整文档</a>
+      </div>
+      <div class="chips reveal d4">
+        <span class="chip"><b>270 KB</b> 单文件</span>
+        <span class="chip"><b>0</b> 第三方依赖</span>
+        <span class="chip"><b>14</b> 个功能页</span>
+        <span class="chip"><b>38</b> 项自检</span>
+        <span class="chip">零遥测</span>
+      </div>
+    </div>
+
+    <div class="term reveal d3" aria-label="命令行示例">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">Windows PowerShell — NetSight</span>
+      </div>
+      <div class="term-body" id="termBody"></div>
+    </div>
+  </section>
+
+  <!-- 数字 -->
+  <section style="padding-top:0; border-bottom:0">
+    <div class="stats">
+      <div class="stat reveal"><b data-count="270" data-suffix=" KB">0</b><span>单文件体积</span></div>
+      <div class="stat reveal d1"><b data-count="14">0</b><span>功能页面</span></div>
+      <div class="stat reveal d2"><b data-count="38">0</b><span>自检断言</span></div>
+      <div class="stat reveal d3"><b data-count="0">0</b><span>第三方依赖</span></div>
+    </div>
+  </section>
+
+  <!-- 为什么 -->
+  <section id="why">
+    <div class="eyebrow reveal">为什么还要桌面版</div>
+    <h2 class="reveal d1">浏览器拿不到的东西，桌面进程能直接读</h2>
+    <p class="lead reveal d2">同源的 Web 版把诊断逻辑放在浏览器里，因此受限于平台能力。桌面版用 C# / WinForms 重写，不是"把网页塞进壳里"。</p>
+    <div class="tablewrap reveal d3" style="margin-top:24px">
+      <table>
+        <thead><tr><th>能力</th><th>Web 版（浏览器）</th><th>桌面版</th></tr></thead>
+        <tbody>
+          <tr><td>证书链 / SAN / 剩余天数</td><td class="no">只有"有效/无效"</td><td class="yes">原生 SslStream 直读整条链</td></tr>
+          <tr><td>ICMP ping</td><td class="no">浏览器禁止</td><td class="yes">iphlpapi，免管理员</td></tr>
+          <tr><td>DoH 解析器对比</td><td class="no">受 CORS 限制</td><td class="yes">8 家并发，同屏对比</td></tr>
+          <tr><td>HTTP 分段计时</td><td class="no">Performance API 精度有限</td><td class="yes">自建 socket，五段逐测</td></tr>
+          <tr><td>WebRTC 泄漏</td><td class="no">只能看浏览器候选</td><td class="yes">手写 STUN 解析出口 IP</td></tr>
+          <tr><td>逐跳路由 / 端口探测</td><td class="no">做不到</td><td class="yes">tracert + 22 端口并发</td></tr>
+          <tr><td>关掉窗口后继续监控</td><td class="no">—</td><td class="yes">托盘常驻 + 定时体检</td></tr>
+          <tr><td>脚本化调用</td><td class="no">需自建客户端</td><td class="yes">--check --json，退出码 0/1/2</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 功能 -->
+  <section id="features">
+    <div class="eyebrow reveal">14 个页面</div>
+    <h2 class="reveal d1">从链路层到应用层，一张界面走完</h2>
+    <div class="grid">
+      <div class="card reveal"><div class="glyph">◎</div><h3>概览</h3><p>网卡、网关 ICMP、系统 DNS、出口 IP 与 ASN 归属。</p></div>
+      <div class="card reveal d1"><div class="glyph">○</div><h3>延迟与丢包</h3><p>TCP / ICMP / TLS 四种探测，p50、p95、抖动、丢包与评级。</p></div>
+      <div class="card reveal d2"><div class="glyph">◇</div><h3>DNS 对比</h3><p>8 家 DoH 并发，DNSSEC AD 位、多数派一致性、DNSBL 反查。</p></div>
+      <div class="card reveal d3"><div class="glyph">◆</div><h3>TLS 证书</h3><p>整条链、签发者、剩余天数、SAN、链校验与主机匹配。</p></div>
+      <div class="card reveal d4"><div class="glyph">▲</div><h3>HTTP 计时</h3><p>DNS→TCP→TLS→首字节→传输五段占比条，附资源瀑布。</p></div>
+      <div class="card reveal d5"><div class="glyph">✓</div><h3>站点体检</h3><p>6 跳重定向 + 12 项安全头审计，100 分制 A~F。</p></div>
+      <div class="card reveal"><div class="glyph">★</div><h3>一键体检</h3><p>六项加权评分与建议；支持常用目标与批量对比。</p></div>
+      <div class="card reveal d1"><div class="glyph">◔</div><h3>质量监控</h3><p>长时采样 P50/P95/P99、抖动、卡顿时间线。</p></div>
+      <div class="card reveal d2"><div class="glyph">▾</div><h3>带宽测速</h3><p>下载实时瞬时速率与上传吞吐。</p></div>
+      <div class="card reveal d3"><div class="glyph">■</div><h3>进阶工具</h3><p>WebSocket、缓冲区膨胀、多流并发、CPU 基准、出口一致性。</p></div>
+      <div class="card reveal d4"><div class="glyph">□</div><h3>泄漏与节点</h3><p>WebRTC 泄漏（srflx vs HTTP 出口）、多节点延迟对比。</p></div>
+      <div class="card reveal d5"><div class="glyph">●</div><h3>端口与路由</h3><p>22 个端口并发探测 + 逐跳路由。</p></div>
+      <div class="card reveal"><div class="glyph">☆</div><h3>本地历史</h3><p>JSONL 记录、趋势图、CSV / HTML 报告、对比最近两条。</p></div>
+      <div class="card reveal d1"><div class="glyph">⚙</div><h3>设置</h3><p>主题、字号、开机自启、页面默认值、定时体检。</p></div>
+    </div>
+  </section>
+
+  <!-- 评分模型 -->
+  <section id="score">
+    <div class="two">
+      <div>
+        <div class="eyebrow reveal">评分怎么算</div>
+        <h2 class="reveal d1">六项加权，问题项全扣、注意项减半</h2>
+        <p class="lead reveal d2">
+          总分 100，等级 <b>A ≥ 90 · B ≥ 78 · C ≥ 62 · D ≥ 45 · F</b>。看到 63 分能自己算出是哪几项拖的，而不是黑箱一个数字。
+        </p>
+        <div class="kbds reveal d3">
+          <span class="kbd"><kbd>F1</kbd> 一键体检</span>
+          <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> 命令面板</span>
+          <span class="kbd"><kbd>Ctrl</kbd>+<kbd>S</kbd> 导出报告</span>
+          <span class="kbd"><kbd>Ctrl</kbd>+<kbd>F</kbd> 查找</span>
+        </div>
+      </div>
+      <div class="reveal d2">
+        <div class="weights" id="weights">
+          <div class="wrow"><span>安全响应头</span><div class="wbar"><div class="wfill" data-w="25"></div></div><span class="wval">25</span></div>
+          <div class="wrow"><span>TLS 证书</span><div class="wbar"><div class="wfill" data-w="20"></div></div><span class="wval">20</span></div>
+          <div class="wrow"><span>连通性</span><div class="wbar"><div class="wfill" data-w="18"></div></div><span class="wval">18</span></div>
+          <div class="wrow"><span>HTTP</span><div class="wbar"><div class="wfill" data-w="15"></div></div><span class="wval">15</span></div>
+          <div class="wrow"><span>延迟</span><div class="wbar"><div class="wfill" data-w="12"></div></div><span class="wval">12</span></div>
+          <div class="wrow"><span>DNS</span><div class="wbar"><div class="wfill" data-w="10"></div></div><span class="wval">10</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 界面 -->
+  <section id="ui">
+    <div class="eyebrow reveal">界面</div>
+    <h2 class="reveal d1">深色默认，浅色跟随系统</h2>
+    <div class="tabs reveal d2">
+      <button class="tab" aria-selected="true" data-shot="screenshot-dark.png">深色主题</button>
+      <button class="tab" aria-selected="false" data-shot="screenshot-light.png">浅色主题</button>
+    </div>
+    <div class="shotwrap reveal d2">
+      <img id="shotImg" src="screenshot-dark.png" alt="NetSight Desktop 界面截图" loading="lazy" decoding="async">
+    </div>
+  </section>
+
+  <!-- 快速开始 -->
+  <section id="start">
+    <div class="eyebrow reveal">三步上手</div>
+    <h2 class="reveal d1">不用装任何东西</h2>
+    <p class="lead reveal d2">Windows 10/11 自带 .NET Framework 4.8，下载解压即可运行。</p>
+    <div class="steps">
+      <div class="step reveal"><div class="num">1</div><h3>下载</h3><p class="sub">从 Releases 取 <code>NetSight-x.y.z-portable.zip</code>，约 250 KB。</p></div>
+      <div class="step reveal d1"><div class="num">2</div><h3>解压运行</h3><p class="sub">双击 <code>启动 NetSight.cmd</code>（绕开未签名程序的 SmartScreen 提示）。</p></div>
+      <div class="step reveal d2"><div class="num">3</div><h3>一键体检</h3><p class="sub">按 <kbd>F1</kbd>，六项加权评分与建议直接给你结论。</p></div>
+    </div>
+    <pre class="reveal d3"><button class="copy" data-copy>复制</button><code><span class="cmt"># 也可以直接命令行跑，不弹窗口</span>
+NetSight.exe --check example.com
+NetSight.exe --check a.com,b.com --json --quiet
+
+<span class="cmt"># 其他参数</span>
+NetSight.exe --tray          <span class="cmt"># 静默启动到托盘</span>
+NetSight.exe --selftest      <span class="cmt"># 38 项自检</span>
+NetSight.exe --light         <span class="cmt"># 强制浅色主题</span></code></pre>
+  </section>
+
+  <!-- 命令行 -->
+  <section id="cli">
+    <div class="two">
+      <div>
+        <div class="eyebrow reveal">命令行与自动化</div>
+        <h2 class="reveal d1">能接进 CI 的输出</h2>
+        <p class="lead reveal d2">退出码 <code>0</code> 全通过 / <code>1</code> 有问题 / <code>2</code> 参数错误；<code>--json</code> 输出分数、延迟、首字节、状态码、协议、TLS 明细与逐项检查。</p>
+        <ul class="clean reveal d3">
+          <li>多目标一次跑：<code>--check a.com,b.com</code></li>
+          <li>机器可读：<code>score / grade / tls.days_left / checks[]</code></li>
+          <li>不含遥测：只有你点按钮时才出站</li>
+        </ul>
+      </div>
+      <div class="reveal d2">
+        <pre><button class="copy" data-copy>复制</button><code><span class="cmt"># 巡检：分数低于 70 报警</span>
+$r = &amp; .\NetSight.exe --check a.com,b.com `
+     --json --quiet | ConvertFrom-Json
+$r.results |
+  Where-Object { $_.score -lt 70 } |
+  ForEach-Object {
+    <span class="str">"警告: $($_.target) $($_.score) 分"</span>
+  }
+if ($LASTEXITCODE -ne 0) { exit 1 }</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 安全 -->
+  <section id="security">
+    <div class="two">
+      <div>
+        <div class="eyebrow reveal">安全与隐私</div>
+        <h2 class="reveal d1">它碰了什么，写得很清楚</h2>
+        <ul class="clean reveal d2">
+          <li>零遥测、无广告、无埋点，不向维护者回传数据</li>
+          <li>数据只写 <code>%APPDATA%\NetSight\</code></li>
+          <li>不需要管理员权限（<code>asInvoker</code>）</li>
+          <li>不开端口监听、不装服务、不改系统代理</li>
+          <li>外部进程仅 <code>ping.exe</code> / <code>tracert.exe</code>（System32 绝对路径，主机名净化）</li>
+        </ul>
+      </div>
+      <div>
+        <div class="eyebrow reveal">已知限制</div>
+        <h2 class="reveal d1">拿不到的数据会说"未知"</h2>
+        <ul class="clean cross reveal d2">
+          <li>HTTP 协议版本部分系统取不到真实值，界面标注"未获知"</li>
+          <li>ICMP 可能被安全软件按程序拦截，自动退回 TCP 测量</li>
+          <li>自签名证书只在本机受信任</li>
+          <li>证书吊销状态不做实时校验（避免超时）</li>
+          <li>资源瀑布不执行 JavaScript</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="eyebrow reveal">常见问题</div>
+    <h2 class="reveal d1">先看这几条</h2>
+    <div style="margin-top:22px">
+      <details class="reveal"><summary>双击 exe 弹出「Windows 已保护你的电脑」怎么办？</summary>
+        <p>没有商业代码签名证书，SmartScreen 会拦"未知发行者"。三种处理：① 双击同目录的 <code>启动 NetSight.cmd</code>；② 点「更多信息 → 仍要运行」；③ 进 <code>signed-mode/</code> 跑一次安装证书脚本，之后无提示。</p></details>
+      <details class="reveal d1"><summary>一键体检只有 60 多分，是我网络有问题吗？</summary>
+        <p>不一定。判分用硬阈值：延迟 P50 超过 150 ms 就记问题，安全头缺三项就掉分。跨境线路和没配 HSTS 的正规站点都会低分，看「建议」点名的那一项更实际。</p></details>
+      <details class="reveal d2"><summary>DNS 对比里好几个解析器超时？</summary>
+        <p>国内线路很常见——Cloudflare / Google / Quad9 的 DoH 经常不可达。这不影响体检类功能：域名体检与一键体检会自动切换到可用的解析器，对比页则如实标注超时且不计入一致性判断。</p></details>
+      <details class="reveal d3"><summary>为什么协议总显示 HTTP/1.1？</summary>
+        <p>HTTP 计时是自己发 HTTP/1.1 请求；真实 h2 协商需要 WinHTTP 的 h2 开关，在部分 Windows 上会被拒绝（错误 12018）。此时界面会标注「HTTP/1.1 探测 · 未获知真实协议」，属已知限制。</p></details>
+      <details class="reveal d4"><summary>数据会上传吗？</summary>
+        <p>不会。没有遥测，只有你点按钮时才访问外部服务（DoH 端点、目标站点、速度测试、IP 归属、STUN）。完整出站清单见仓库 README 的「安全与隐私」。</p></details>
+      <details class="reveal d5"><summary>需要装 .NET 吗？</summary>
+        <p>不需要。用的是 Windows 自带的 .NET Framework 4.8（Win10 1809+ / Win11 内置）。程序只有 270 KB，正因为它不打包运行时。</p></details>
+      <details class="reveal d6"><summary>能监控多个站点吗？</summary>
+        <p>定时体检只盯一个 URL；多站点请用命令行 <code>--check a.com,b.com</code> 配合 Windows 任务计划程序，退出码可直接判断是否报警。</p></details>
+    </div>
+  </section>
+
+</main>
+
+<button class="totop" id="toTop" title="回到顶部" aria-label="回到顶部">↑</button>
+
+<footer>
+  <div class="links">
+    <a href="https://github.com/BlueDriftHK/netsight-desktop">仓库</a>
+    <a href="https://github.com/BlueDriftHK/netsight-desktop/releases">Releases</a>
+    <a href="https://github.com/BlueDriftHK/netsight-desktop/wiki">中文文档</a>
+    <a href="https://github.com/BlueDriftHK/netsight-desktop/wiki/Home.en">English docs</a>
+    <a href="https://github.com/BlueDriftHK/netsight-desktop/blob/main/SECURITY.md">安全政策</a>
+    <a href="https://github.com/BlueDriftHK/netsight-desktop/blob/main/LICENSE">MIT License</a>
+  </div>
+  <div>NetSight Desktop · 单文件网络诊断工具 · 仅用于诊断你自有或已获授权的网络与站点。</div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 主题 ---------- */
+  var saved = null;
+  try { saved = localStorage.getItem('ns-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+
+  var btn = document.getElementById('themeBtn');
+  if (btn) btn.addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme');
+    var dark = cur === 'dark' || (cur === 'auto' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('ns-theme', next); } catch (e) {}
+  });
+
+  /* ---------- 滚动进入 ---------- */
+  var reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---------- 数字递增 ---------- */
+  function animateCount(el) {
+    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+    var suffix = el.getAttribute('data-suffix') || '';
+    if (reduce) { el.textContent = target + suffix; return; }
+    var start = performance.now(), dur = 900;
+    function step(now) {
+      var t = Math.min(1, (now - start) / dur);
+      var eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = Math.round(target * eased) + suffix;
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  var counters = document.querySelectorAll('[data-count]');
+  if ('IntersectionObserver' in window) {
+    var cio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { animateCount(en.target); cio.unobserve(en.target); }
+      });
+    }, { threshold: 0.5 });
+    counters.forEach(function (el) { cio.observe(el); });
+  } else {
+    counters.forEach(animateCount);
+  }
+
+  /* ---------- 权重条 ---------- */
+  var weights = document.getElementById('weights');
+  if (weights) {
+    var wio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        en.target.querySelectorAll('.wfill').forEach(function (f, i) {
+          setTimeout(function () {
+            f.style.width = (parseInt(f.getAttribute('data-w'), 10) * 4) + '%';
+          }, reduce ? 0 : i * 90);
+        });
+        wio.unobserve(en.target);
+      });
+    }, { threshold: 0.35 });
+    wio.observe(weights);
+  }
+
+  /* ---------- 终端打字机 ---------- */
+  var termBody = document.getElementById('termBody');
+  var script = [
+    { t: 'prompt', v: 'PS C:\\> ' },
+    { t: 'cmd', v: 'NetSight.exe --check example.com' },
+    { t: 'nl' },
+    { t: 'out', v: '检查 example.com …' },
+    { t: 'nl' },
+    { t: 'ok', v: '  63 / 100  C   延迟 198 ms   首字节 205 ms   HTTP 200' },
+    { t: 'nl' },
+    { t: 'warn', v: '  [FAIL] 延迟        中位 198 ms 过高' },
+    { t: 'nl' },
+    { t: 'ok', v: '  [ ok ] TLS 证书    Tls12 · 剩余 73 天 · 链 4 级' },
+    { t: 'nl' },
+    { t: 'out', v: '  建议: 检查是否走了代理、是否被限速。' },
+    { t: 'nl' },
+    { t: 'prompt', v: 'PS C:\\> ' },
+    { t: 'caret' }
+  ];
+
+  function renderStatic() {
+    if (!termBody) return;
+    termBody.innerHTML = '';
+    script.forEach(function (s) {
+      if (s.t === 'nl') { termBody.appendChild(document.createElement('br')); return; }
+      var span = document.createElement('span');
+      span.className = s.t === 'caret' ? '' : s.t;
+      if (s.t === 'caret') { span.className = 'caret'; termBody.appendChild(span); return; }
+      span.textContent = s.v;
+      termBody.appendChild(span);
+    });
+  }
+
+  function typeIt() {
+    if (!termBody) return;
+    termBody.innerHTML = '';
+    var i = 0;
+    function nextLine() {
+      if (i >= script.length) return;
+      var item = script[i++];
+      if (item.t === 'nl') {
+        termBody.appendChild(document.createElement('br'));
+        setTimeout(nextLine, 90);
+        return;
+      }
+      if (item.t === 'caret') {
+        var c = document.createElement('span'); c.className = 'caret';
+        termBody.appendChild(c); return;
+      }
+      var span = document.createElement('span');
+      span.className = item.t;
+      termBody.appendChild(span);
+      var chars = item.v.split(''), k = 0;
+      var speed = item.t === 'cmd' ? 32 : 8;
+      (function tick() {
+        if (k >= chars.length) { setTimeout(nextLine, item.t === 'cmd' ? 260 : 40); return; }
+        span.textContent += chars[k++];
+        setTimeout(tick, speed);
+      })();
+    }
+    nextLine();
+  }
+
+  if (termBody) {
+    if (reduce || !('IntersectionObserver' in window)) { renderStatic(); }
+    else {
+      var tio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { typeIt(); tio.unobserve(en.target); }
+        });
+      }, { threshold: 0.4 });
+      tio.observe(termBody);
+    }
+  }
+
+  /* ---------- 截图切换 ---------- */
+  var tabs = document.querySelectorAll('.tab');
+  var shot = document.getElementById('shotImg');
+  var shotTried = false;
+  function shotFail() {
+    if (!shot) return;
+    if (!shotTried) {
+      shotTried = true;
+      var name = (shot.getAttribute('src') || '').replace(/^\.?\//, '');
+      if (name.indexOf('docs/') !== 0) { shot.src = 'docs/' + name; return; }
+    }
+    shot.hidden = true;
+    var box = document.createElement('div');
+    box.className = 'shotfail';
+    box.innerHTML = '截图未能加载。请确认 <code>screenshot-dark.png</code> / <code>screenshot-light.png</code> ' +
+                    '与 <code>index.html</code> 位于同一个 <code>docs/</code> 目录下。';
+    if (shot.parentNode) shot.parentNode.appendChild(box);
+  }
+  if (shot) shot.addEventListener('error', shotFail);
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) { x.setAttribute('aria-selected', 'false'); });
+      t.setAttribute('aria-selected', 'true');
+      if (!shot) return;
+      var src = t.getAttribute('data-shot');
+      shot.style.opacity = '0';
+      var img = new Image();
+      img.onload = function () {
+        shot.hidden = false;
+        shot.src = src;
+        shot.onload = function () { shot.style.opacity = '1'; };
+        if (shot.complete) shot.style.opacity = '1';
+      };
+      img.src = src;
+    });
+  });
+
+  /* ---------- 滚动进度 + 导航高亮 + 回到顶部 ---------- */
+  var progress = document.getElementById('progress');
+  var toTop = document.getElementById('toTop');
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+
+  function onScroll() {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var y = h.scrollTop || document.body.scrollTop;
+    if (progress) progress.style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
+    if (toTop) toTop.classList.toggle('show', y > 640);
+
+    var idx = -1;
+    for (var i = 0; i < sections.length; i++) {
+      var s = sections[i];
+      if (s && s.getBoundingClientRect().top <= 120) idx = i;
+    }
+    links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  if (toTop) toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  });
+
+  /* ---------- 复制 ---------- */
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = b.parentNode.querySelector('code').innerText;
+      var done = function () {
+        var old = b.textContent;
+        b.textContent = '已复制';
+        setTimeout(function () { b.textContent = old; }, 1200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done();
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
