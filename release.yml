@@ -1,0 +1,38 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        shell: pwsh
+        run: ./build.ps1 -Cli
+
+      - name: 打包便携版
+        shell: pwsh
+        run: |
+          $ver = (Get-Item ./dist/NetSight.exe).VersionInfo.FileVersion.Split('.')[0..2] -join '.'
+          $pkg = "NetSight-$ver-portable"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item ./dist/NetSight.exe $pkg/
+          Copy-Item ./docs/portable/* $pkg/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path "$pkg/*" -DestinationPath "$pkg.zip"
+          echo "ZIP=$pkg.zip" >> $env:GITHUB_ENV
+
+      - name: 发布
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/NetSight.exe
+            ${{ env.ZIP }}
+          generate_release_notes: true

@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译（单文件 exe + 控制台版）
+        shell: pwsh
+        run: ./build.ps1 -Cli
+
+      - name: 自检（38 项网络诊断）
+        shell: pwsh
+        run: |
+          ./dist/NetSight-cli.exe --selftest
+          $code = $LASTEXITCODE
+          Get-Content ./dist/selftest-report.txt -ErrorAction SilentlyContinue
+          exit $code
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetSight-win-x64
+          path: dist/NetSight*.exe
