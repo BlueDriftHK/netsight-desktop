@@ -8,7 +8,6 @@
 [![deps](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-![界面](docs/screenshot-dark.png)
 
 ---
 
